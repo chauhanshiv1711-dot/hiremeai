@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
 from pydantic import BaseModel
@@ -13,7 +13,7 @@ from pypdf import PdfReader
 load_dotenv()
 
 client = Groq(
-    api_key=os.getenv("GROQ_API_KEY")
+    api_key=os.getenv("GROQ_API_KEY", "").strip().strip('"').strip("'")
 )
 
 model = "openai/gpt-oss-120b"
@@ -191,17 +191,23 @@ def home():
 
 @app.get("/candidate")
 def candidate():
-    resume = get_parsed_resume()
-    return resume.model_dump()
+    try:
+        resume = get_parsed_resume()
+        return resume.model_dump()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.post("/chat")
 def chat(request: ChatRequest):
-    resume = get_parsed_resume()
-    answer = ask_candidate(request.question, resume)
-    return {
-        "answer": answer
-    }
+    try:
+        resume = get_parsed_resume()
+        answer = ask_candidate(request.question, resume)
+        return {
+            "answer": answer
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 
